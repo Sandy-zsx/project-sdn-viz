@@ -32,6 +32,7 @@ import os
 # 路径
 # --------------------------------------------------------------------------
 PROJECT_ROOT = os.path.dirname(os.path.abspath(__file__))
+FORWARD_TABLE = 1 if os.environ.get("P4_PIPELINE") == "1" else 0
 RESULTS_DIR = os.path.join(PROJECT_ROOT, "results")
 LOGS_DIR = os.path.join(RESULTS_DIR, "logs")
 TRACES_DIR = os.path.join(RESULTS_DIR, "traces")

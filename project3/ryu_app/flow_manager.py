@@ -290,7 +290,7 @@ class FlowManager(object):
             datapath=datapath,
             cookie=rule.cookie,
             cookie_mask=0,
-            table_id=0,
+            table_id=config.FORWARD_TABLE,
             command=getattr(ofproto, "OFPFC_ADD", 0),
             idle_timeout=0,
             hard_timeout=rule.hard_timeout,
@@ -314,6 +314,7 @@ class FlowManager(object):
             mod = parser.OFPFlowMod(
                 datapath=datapath,
                 command=getattr(ofproto, "OFPFC_DELETE", 3),
+                table_id=config.FORWARD_TABLE,
                 out_port=getattr(ofproto, "OFPP_ANY", 0xFFFFFFFF),
                 out_group=getattr(ofproto, "OFPG_ANY", 0xFFFFFFFF),
                 cookie=int(cookie),

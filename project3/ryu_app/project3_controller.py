@@ -246,6 +246,16 @@ class Project3Controller(app_manager.RyuApp):
         ofproto = datapath.ofproto
         parser = datapath.ofproto_parser
         match = parser.OFPMatch()
+        if config.FORWARD_TABLE:
+            # Remove legacy P3 forwarding entries only. LLDP stays in table 0.
+            for base in (config.COOKIE_DATA_BASE, config.COOKIE_DEFAULT_BASE):
+                datapath.send_msg(parser.OFPFlowMod(
+                    datapath=datapath, table_id=0, command=ofproto.OFPFC_DELETE,
+                    out_port=ofproto.OFPP_ANY, out_group=ofproto.OFPG_ANY,
+                    cookie=base, cookie_mask=config.COOKIE_MASK, match=match))
+            datapath.send_msg(parser.OFPFlowMod(
+                datapath=datapath, table_id=0, priority=0, match=match,
+                instructions=[parser.OFPInstructionGotoTable(config.FORWARD_TABLE)]))
         actions = [parser.OFPActionOutput(
             ofproto.OFPP_CONTROLLER, ofproto.OFPCML_NO_BUFFER)]
         self._add_flow_raw(
@@ -260,6 +270,7 @@ class Project3Controller(app_manager.RyuApp):
             ofproto.OFPIT_APPLY_ACTIONS, actions)]
         mod = parser.OFPFlowMod(
             datapath=datapath, cookie=cookie, priority=priority,
+            table_id=config.FORWARD_TABLE,
             idle_timeout=idle_timeout, hard_timeout=hard_timeout,
             match=match, instructions=inst)
         datapath.send_msg(mod)
@@ -617,6 +628,7 @@ class Project3Controller(app_manager.RyuApp):
                 mod = parser.OFPFlowMod(
                     datapath=datapath,
                     command=ofproto.OFPFC_DELETE,
+                    table_id=config.FORWARD_TABLE,
                     out_port=ofproto.OFPP_ANY,
                     out_group=ofproto.OFPG_ANY,
                     cookie=base,
@@ -959,6 +971,12 @@ class Project3Controller(app_manager.RyuApp):
 
         if self.net_graph is None or self.route_service is None:
             return None, "topology_not_ready", "图模型尚未构建", 503
+        # PacketIn can learn host attachment after the last HostAdd or LLDP
+        # event, especially after replacing a running Mininet topology.
+        if any(host.get("dpid") is not None and
+               self.net_graph.link(host["name"], int(host["dpid"])) is None
+               for host in (src_host, dst_host)):
+            self._rebuild_graph(preserve_loads=True)
         try:
             result = self.route_service.route(
                 src_host["name"], dst_host["name"], demand_mbps=demand,
