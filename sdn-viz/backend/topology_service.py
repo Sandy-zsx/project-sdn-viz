@@ -18,7 +18,7 @@ from topology_spec import (SpecError, host_switch_map, normalize_spec,
                            p3_static_check, topology_signature)
 
 MAX_SPEC_BYTES = 1024 * 1024
-SPEC_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,120}\.json$")
+SPEC_FILENAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._一-鿿-]{0,120}\.json$")
 
 
 class TopologyError(Exception):
@@ -186,7 +186,7 @@ class TopologyService:
         if "\x00" in name or name.startswith("."):
             raise self._bad_name("文件名不合法：%s" % file)
         if not SPEC_FILENAME_RE.match(name) or not name.lower().endswith(".json"):
-            raise self._bad_name("只接受库目录下以 .json 结尾的 ASCII 文件名：%s" % file)
+            raise self._bad_name("只接受库目录下以 .json 结尾的中英文拓扑文件名：%s" % file)
         path = os.path.join(self.spec_dir, name)
         if not self._in_library(path):
             raise self._bad_name("文件名越界：%s" % file)
@@ -407,6 +407,11 @@ class TopologyService:
                                 "spec_dir_unwritable")
         slug = _slug(name or spec.get("name") or
                      (source_file or "").rsplit(".", 1)[0] or "topology")
+        # Retain Chinese DIY titles. Explicit, unrelated file aliases keep
+        # the legacy ASCII convention for callers that supply a separate name.
+        title = spec.get("name", "")
+        if (not name or name == title) and re.search("[一-鿿]", title):
+            slug = re.sub(r"[^A-Za-z0-9._一-鿿-]+", "-", title).strip("-._")[:48]
         stamp = time.strftime("%Y%m%d-%H%M%S") + "-%06d" % (
             int(time.time() * 1000000) % 1000000)
         base = "custom_%s-%s" % (slug, stamp)

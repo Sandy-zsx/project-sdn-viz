@@ -33,6 +33,13 @@ class RouteTestBase(unittest.TestCase):
 class TestEngineSuppliedUdpPort(RouteTestBase):
     """M4：引擎维护端口池，控制器必须采纳候选端口并拒绝重复端口。"""
 
+    def test_late_host_attachment_rebuilds_route_graph(self):
+        from ryu_app.graph import NetworkGraph
+        self.app.net_graph = NetworkGraph()
+        status, body = self.post(route_body())
+        self.assertEqual(status, 200, body)
+        self.assertTrue(self.app.net_graph.has_node("h1"))
+
     def test_explicit_udp_port_is_honored(self):
         status, body = self.post(route_body(udp_dst=5500))
         self.assertEqual(status, 200, body)

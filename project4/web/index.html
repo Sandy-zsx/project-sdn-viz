@@ -1,0 +1,41 @@
+<!doctype html><html lang=zh><meta charset=utf-8><style>html body select,html body option,html body select[id],html body select[class]{background:#eceeef!important;color:#000!important;color-scheme:light}#brief{position:fixed;right:14px;bottom:14px;z-index:99999;padding:14px;max-width:min(420px,90%);white-space:pre-line;box-shadow:0 6px 25px #16363630;border-radius:9px;background:#285987;color:white;font:14px/1.7 system-ui;cursor:pointer}th{background:#edf5ff;color:#335374}tbody tr:hover{background:#f0f7ff}button{background:#e6f1ff;border:1px solid #c4d8ef;color:#214f80;border-radius:6px;cursor:pointer}button:enabled:hover{filter:brightness(.96)}input,meter{accent-color:#377fc6}
+</style>
+<script>function brief(msg){let b=document.getElementById('brief')||document.createElement('button');b.id='brief';b.textContent='实验简报　×\n'+msg;b.onclick=()=>b.remove();document.body.append(b);clearTimeout(b.timer);b.timer=setTimeout(()=>b.remove(),12000)}</script><title>P4 · 全网测量实验室</title>
+<style>
+*{box-sizing:border-box}body{background:#f1f5fa;color:#183844;font:15px system-ui;margin:0 auto;padding:28px;max-width:1500px}header,nav,.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:26px}a{color:#2467a6}section,nav,article{background:white;border:1px solid #dde5e3;padding:18px;border-radius:14px;margin:12px 0}select,button,input{padding:7px;border:1px solid #ccdcd9;border-radius:6px;background:white;color:inherit}button{cursor:pointer}button:hover{background:#e5f1ff}input{width:70px}input[type=range]{width:220px}main{display:grid;grid-template-columns:1fr 1fr;gap:14px}article{overflow:auto;margin:0}svg{width:100%;max-height:440px}text{font:13px system-ui}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:9px;text-align:left;border-bottom:1px solid #e2e9f1}tr:hover{background:#e9f4ff}section{overflow:auto}b,.measured{color:#2369a8}.inferred{color:#235bc1}.unidentifiable{color:#b45213}#stats{background:#245a90;color:white;font-size:17px}small{color:#536980}h3{margin:0 0 12px}meter{width:90px}@media(max-width:900px){main{display:block}}
+</style>
+<style>body{background:#f1f5fa;color:#24364b}section,article,nav,svg{background:#ffffff}html.embedded header{display:none}</style>
+<script>if(parent!==window)document.documentElement.classList.add('embedded')</script>
+<header><h1>04　全网流测量与推断</h1><a href="http://127.0.0.1:8000/">返回实时网络 ↗</a></header>
+<nav id="controls">离线实验<select id="name1"><option value="six">例 1 · 六流链</option><option value="three">例 2 · 网络层析</option><option value="same">同路径多流</option><option value="trap">贪心反例</option><option value="campus">校园网 · 宿舍流量突增</option><option value="grid">网格</option><option value="ring">环形</option><option value="star">星形</option><option value="barbell">哑铃</option></select>
+<label>流数 <input id="n" type=number value=24 min=1 max=200></label><label>种子 <input id="seed" type=number value=42></label>
+<select id="route"><option value="spf">最短路径</option><option value="mst">生成树</option><option value="weighted">负载加权</option></select>
+<select id="method"><option value="max">最大流</option><option value="greedy">贪心</option><option value="short">短路径优先</option><option value="random">随机</option></select>
+<select id="alg"><option>NNLS</option><option>LS</option><option>Ridge</option><option>Lasso</option><option>Bayesian</option></select>
+<select id="manual" hidden><option value="auto">自动分配</option><option value="none">不测量</option><option value="one">仅 f1</option><option value="two">f1 和 f3</option></select>
+<label>每台容量 C <input id="numberC" type="number" min="0" required></label>
+<input type="range" id="c" aria-label="容量滑块" min="0" step="1">
+<button id="zero">零容量</button><button id="idCap">辨识容量</button>
+<button id="near">C* − 1</button><button id="bestCap">C*</button><button id="save">导出 JSON</button><button id="csv">流表 CSV</button></nav>
+<small>前五个案例使用固定路径与字节数。其余场景按种子生成，支持 1～200 条流。超过 40 条流时，感知策略最多尝试 48 次交换。容量只计独立测量项，手选测量仅作用于当前结果。</small>
+<section id="advanced"></section><script src="/web/advanced.js"></script><section id="limits"></section><section id="stats"></section>
+<main><article><h3>网络拓扑 · 测量表项占用</h3><div id="top"></div><div id="loads"></div></article>
+<article><h3>二分图 · 橙色为选中位置</h3><div id="bi"></div><div class="bar"><button id="play">播放</button><button id="step">单步</button><button id="reset">重播</button><select id="speed"><option value="900">1×</option><option value="450">2×</option><option value="225">4×</option></select><span id="progress"></span></div></article></main>
+<section id="proof"></section>
+<section><h3>分配策略对比 · 当前容量</h3><div id="placement"></div></section>
+<section><h3>推断算法对比 · 相同测量点</h3><div id="compare"></div>
+<small>误差仅统计未直接测量的流。MAPE 跳过真值为零的流，无有效样本时显示 —。Bayesian 使用贝叶斯岭回归。耗时为单次运行，包含可辨识性分析。</small>
+<details><summary>正则化参数对误差的影响</summary><div id="sensitivity"></div></details></section>
+<section><h3>容量扫描</h3>
+<form id="scan" class="bar">
+<label>起点 <input type="number" id="start" min="0" required></label>
+<label>终点 <input type="number" id="end" min="0" required></label>
+<label>步长 <input type="number" id="stepSize" min="1" required></label>
+<button>开始扫描</button><button type="button" id="autoScan">恢复动态范围</button>
+</form><small>按当前自动分配策略独立扫描。蓝线表示完全直接测量容量，橙线表示完全辨识容量或已验证上界。圆点表示采样位置，未采样处仅连线。手选测量不影响扫描。</small>
+<div id="scanInfo"></div><p><a href="/api/p4/results">下载多容量推断实验</a>　<a href="/api/p4/results?mode=performance">下载大规模分配性能实验</a></p></section>
+<main><article><h3>直接覆盖率与可辨识率 · %</h3><div id="cover"></div></article><article><h3>未知流 RMSE · 字节</h3><div id="err"></div></article></main>
+<section><h3>逐流结果 · 点击行查看路径</h3><div id="flows"></div></section>
+<section><h3>路由矩阵　y = Ax　·　b = y − Aₘxₘ</h3><div id="mat"></div></section>
+<section><h3>共享 P3 网络实测</h3><label>选择已完成实验 <select id="sharedRun"></select></label><div id="sharedData"></div></section>
+<section id="extra"></section><script src="/web/app.js"></script></html>

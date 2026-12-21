@@ -1575,6 +1575,8 @@
     }
     exitEditorUI(true);
     setSrcStatusSafe("on", "拓扑已应用");
+    brief("真实网络已应用 · "+(job?.active_spec?.name||$("#edName").value));
+    parent.postMessage({kind:"network-changed"},location.origin);
     try {
       window.dispatchEvent(new CustomEvent("sdnviz:specs-changed"));
     } catch (err) { /* 旧浏览器忽略 */ }

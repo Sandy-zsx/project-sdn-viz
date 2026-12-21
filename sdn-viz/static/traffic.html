@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><style>body{font:14px/1.7 system-ui;color:#25384e;background:#ffffff;margin:18px;overflow-wrap:anywhere}table{width:100%;text-align:left}td{border-bottom:1px solid #d9e2ee}canvas{width:100%;max-width:900px;background:#ffffff}</style><h3>实时告警</h3><label>利用率阈值 % <input id="threshold" type="number" min="1" max="100" value="85"></label>
+<label>突增倍数 <input id="factor" type="number" min="1" value="3"></label>
+<p id="alarms" role="status"></p><details><summary>活跃流表项前十 · 同一业务可能跨交换机重复出现</summary>
+<table><thead><tr><th>交换机</th><th>匹配字段</th><th>Mbps</th></tr></thead><tbody id="ranking"></tbody></table></details>
+<h3>链路峰值速率 · Mbps</h3><canvas width="720" height="170"></canvas><p id="stamp">等待流表计数器</p><table><thead><tr><th>链路</th><th>正向 Mbps</th><th>反向 Mbps</th><th>利用率</th></tr></thead><tbody></tbody></table>
+<script>
+let last=0,historyRates=[]
+const states=new Map()
+function draw(rates,flows=[],metrics={}){
+ const top=document.getElementById('ranking')
+ top.replaceChildren()
+ for(const f of flows.filter(x=>!x.discovery&&x.rate>0).sort((a,b)=>b.rate-a.rate).slice(0,10)){
+   const row=top.insertRow()
+   for(const v of [f.switch,JSON.stringify(f.match),(f.rate*8e-6).toFixed(5)])row.insertCell().textContent=v
+ }
+ const alarms=[]
+ const threshold=+document.getElementById('threshold').value||85
+ const factor=+document.getElementById('factor').value||3
+ for(const key of states.keys())if(!rates?.[key])states.delete(key)
+
+ last=Date.now()
+ let body=document.querySelector('body > table tbody');body.replaceChildren()
+ let peak=0
+ for(let [id,v] of Object.entries(rates||{}).sort(([,a],[,b])=>Math.max(b.a_to_b,b.b_to_a)-Math.max(a.a_to_b,a.b_to_a))){
+ let row=body.insertRow(),a=(v.a_to_b||0)*8e-6,b=(v.b_to_a||0)*8e-6;peak=Math.max(peak,a,b)
+ const m=metrics[id]||{},cap=m.capacity_mbps??m.bw
+ const speed=Math.max(a,b),util=cap>0?100*speed/cap:null
+ const state=states.get(id)||{high:0,base:speed,spike:0}
+ state.high=util!==null&&util>=threshold?state.high+1:0
+ state.spike=speed>Math.max(.01,state.base*factor)?state.spike+1:0
+ if(state.high>=3)alarms.push(id+' 持续高负载 '+util.toFixed(1)+'%')
+ if(state.spike>=2)alarms.push(id+' 速率突增')
+ if(!state.spike||state.spike>2)state.base=.8*state.base+.2*speed
+ states.set(id,state)
+ for(let s of [id,a.toFixed(5),b.toFixed(5),util==null?'—':util.toFixed(1)+'%'])row.insertCell().textContent=s
+ }
+ const msg=document.getElementById('alarms')
+ msg.style.color=alarms.length?'#a6491c':'#456482'
+ msg.textContent=alarms.join(' · ')||'暂无告警 · 高负载连续 3 次、突增连续 2 次触发，恢复后清除。无容量数据时仅检测突增。'
+ historyRates.push(peak);if(historyRates.length>90)historyRates.shift()
+ let c=document.querySelector('canvas').getContext('2d');c.clearRect(0,0,720,170);c.beginPath();c.strokeStyle='#2369a8';c.lineWidth=3
+ let max=Math.max(.001,...historyRates);historyRates.forEach((v,i)=>c.lineTo(i*8,160-v*128/max));c.stroke();c.font='16px system-ui';c.fillText(max.toFixed(4),10,20)
+ stamp.textContent=new Date().toLocaleTimeString()+' · 当前峰值 '+peak.toFixed(5)+' Mbps · 最近 '+historyRates.length+' 次采样'+(body.rows.length?'':' · 暂无活动链路')
+}
+window.onmessage=e=>{if(e.origin===location.origin&&e.data.kind==='rates')draw(e.data.rates,e.data.flows,e.data.metrics)}
+new ResizeObserver(()=>parent.postMessage({kind:'size',height:document.body.offsetHeight+40},location.origin)).observe(document.body)
+setInterval(()=>{if(last&&Date.now()-last>3000)stamp.textContent='采样暂停或连接中断 · 上次更新 '+new Date(last).toLocaleTimeString()},1000)
+</script>

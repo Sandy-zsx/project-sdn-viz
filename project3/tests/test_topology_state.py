@@ -48,8 +48,12 @@ class TestTopologyState(unittest.TestCase):
         datapath = FakeDatapath(1)
         app.switch_features_handler(
             SimpleNamespace(msg=SimpleNamespace(datapath=datapath)))
-        self.assertEqual(len(datapath.msgs), 1)
-        msg = datapath.msgs[0]
+        import config
+        self.assertEqual(len(datapath.msgs), 4 if config.FORWARD_TABLE else 1)
+        if config.FORWARD_TABLE:
+            self.assertEqual(datapath.msgs[-2].instructions, [("goto", 1)])
+        msg = datapath.msgs[-1]
+        self.assertEqual(msg.table_id, config.FORWARD_TABLE)
         self.assertEqual(msg.kind, "flow_mod")
         self.assertEqual(msg.priority, 0)
         self.assertEqual(msg.cookie, 0)

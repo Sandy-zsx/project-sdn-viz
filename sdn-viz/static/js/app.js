@@ -81,8 +81,8 @@
       utilOver: cssVar("--util-over"),
       nodeBg: isDark ? "#1a1c24" : "#ffffff",
       nodeBorder: cssVar("--primary"),
-      /* 深色主题下默认的 #3a3d44 标签几乎看不见，改用接近正文的浅色 */
-      nodeLabel: isDark ? "#e4e7f0" : "#3a3d44",
+      /* 深色主题下默认的 #102d32 标签几乎看不见，改用接近正文的浅色 */
+      nodeLabel: isDark ? "#e4e7f0" : "#102d32",
       dimLabel: isDark ? "rgba(228,231,240,.62)" : "rgba(58,61,68,.58)",
       mutedBorder: isDark ? "rgba(255,255,255,.22)" : "rgba(80,86,98,.16)",
       dimNodeBg: isDark ? "rgba(255,255,255,.55)" : "rgba(255,255,255,.52)",
@@ -699,7 +699,7 @@
     if (changed && nodes && edges) {
       stopDragTug(false);
       stopPingFx(true);
-      resetRatesHold();
+      S.ratesByLink = {};
       OV_META = {};
       var built = buildElements();
       nodes.clear();
@@ -929,9 +929,6 @@
   var S = {
     rates: [],
     ratesByLink: {},
-    /* 流量增量 hold：观测到速率后在 HOLD_MS 内线性衰减，
-       避免单发 ping 的两轮采样之间整条边闪回空闲。 */
-    holdRates: {},
     nodeRates: {},
     nodeAlarm: {},
     /* 缩放分桶：0 = 远景(<0.75)、1 = 常规、2 = 近景(>1.4) */
@@ -1056,11 +1053,11 @@
         arrows: { to: { enabled: false } },
         font: {
           face: "DejaVu Sans Mono",
-          size: 9,
-          color: P.labelEdge,
+          size: 11,
+          color: "#16363a",
           strokeWidth: 2,
           strokeColor: P.labelHalo,
-          align: "horizontal"
+          align: "top"
         }
       };
     });
@@ -1156,17 +1153,18 @@
         arrows: { to: { enabled: false } },
         font: {
           face: "DejaVu Sans Mono",
-          size: 9,
-          color: P.labelEdge,
+          size: 11,
+          color: "#16363a",
           strokeWidth: 2,
           strokeColor: P.labelHalo,
-          align: "horizontal"
+          align: "top"
         }
       }
     });
 
     network.on("click", onCanvasClick);
     network.on("doubleClick", function (p) {
+      if(!EDITOR.active){S.ping.pathToken++;stopPingFx(true);}
       if (EDITOR.active || !p.nodes || !p.nodes.length) return;
       if (window.__editor && window.__editor.openAt) {
         window.__editor.openAt(p.nodes[0]);
@@ -1392,6 +1390,15 @@
   }
 
   function styleForEdge(e, focus, top3) {
+    var style=edgeAppearance(e,focus,top3);
+    var value=S.rates[LINK_INDEX[e.id]];
+    if(!EDITOR.active && value>0 && e.id.indexOf("ov:")!==0)style.label=fmtRate(value);
+    if(S.ping.pathLinks[e.id] && (S.ping.active||S.ping.fx)){
+      style.width=4;style.color={color:"#5836a0",highlight:"#5836a0",hover:"#5836a0"};
+    }
+    return style;
+  }
+  function edgeAppearance(e, focus, top3) {
     var P = palette();
     var pathActive = !!S.ping.active;
 
@@ -1412,8 +1419,7 @@
       };
     }
 
-    /* ping 光点动画期间：拓扑上隐藏所有流量颜色/数字/告警，
-       只保留「ping 路径指定色加粗 + 其余链路淡化」，不加箭头。 */
+    /* 路径样式与实时速率标签分开渲染。 */
     if (S.ping.fx) {
       var fxPath = !!S.ping.pathLinks[e.id];
       var fxColors = pingFxColors();
@@ -1442,8 +1448,6 @@
       };
     }
 
-    /* 静态路径（计算/应用结果）：整条路径琥珀色叠加，路径外压暗；
-       流量颜色/数字暂停显示，去/回程方向由 ov: 箭头表达。 */
     if (pathActive) {
       var phPath = !!S.ping.pathLinks[e.id];
       var phWidth = phPath ? 4.6 : 1;
@@ -1808,56 +1812,16 @@
    * 真实流量：/api/topology + /api/flows（Ping 模式下彻底冻结）
    * ------------------------------------------------------------------ */
   var sparkValues = [];
-  var POLL_MS = 2000;
+  var POLL_MS = 450;
   var POLL_FAST_MS = 300;
   var TOPO_MS = 5000;
   var trafficOn = false;
 
-  /* T21：流量高亮 hold。只延长「已经观测到增量」的边，绝不凭空点亮；
-     停止后随线性衰减在 HOLD_MS 内回到空闲。 */
-  var HOLD_MS = 2500;
-  var HOLD_TICK_MS = 250;
-  var holdTimer = null;
-
-  function resetRatesHold() {
-    S.holdRates = {};
-    if (holdTimer) clearTimeout(holdTimer);
-    holdTimer = null;
-  }
-
-  function updateDisplayRates(now) {
-    now = now || Date.now();
-    var decaying = false;
+  function updateDisplayRates() {
     S.rates = LINKS.map(function (link) {
       var pair = S.ratesByLink[link.id] || {};
-      var raw = Math.max(pair.a_to_b || 0, pair.b_to_a || 0);
-      if (raw > 0) {
-        S.holdRates[link.id] = { value: raw, at: now };
-        return raw;
-      }
-      if (S.holdRates[link.id]) {
-        var age = now - S.holdRates[link.id].at;
-        if (age < HOLD_MS) {
-          decaying = true;
-          return Math.max(0, S.holdRates[link.id].value * (1 - age / HOLD_MS));
-        }
-        delete S.holdRates[link.id];
-      }
-      return 0;
+      return Math.max(pair.a_to_b || 0, pair.b_to_a || 0);
     });
-    if (decaying) scheduleHoldDecay();
-  }
-
-  function scheduleHoldDecay() {
-    if (holdTimer) return;
-    holdTimer = setTimeout(function () {
-      holdTimer = null;
-      if (!trafficOn) return;
-      updateDisplayRates(Date.now());
-      recompute();
-      updateStats();
-      updateOpenPanels();
-    }, HOLD_TICK_MS);
   }
 
   function anyJobRunning() {
@@ -1866,7 +1830,7 @@
   }
 
   function flowPeriod() {
-    return anyJobRunning() ? POLL_FAST_MS : POLL_MS;
+    return (anyJobRunning() || S.ping.fx) ? POLL_FAST_MS : POLL_MS;
   }
 
   function pollTopology() {
@@ -1900,7 +1864,7 @@
     var q = "";
     /* 单流 ping/UDP 时把两端主机告诉后端，源入向边直接按 h1-s1 点亮，
        不再从 DFS 路径中间「猜」一个接主机的交换机。PingAll 不强制。 */
-    if (!T.pingAllJobId && (T.udpJobId || T.pingJobId) &&
+    if (!T.pingAllJobId && (T.udpJobId || T.pingJobId || S.ping.fx) &&
         S.ping.src && S.ping.dst) {
       q = "?src=" + encodeURIComponent(S.ping.src) +
           "&dst=" + encodeURIComponent(S.ping.dst);
@@ -1909,9 +1873,11 @@
       .then(function (data) {
         if (EDITOR.active) return false;
         S.lastFlow = data;
+        document.querySelector("#linkMonitor iframe")?.contentWindow.postMessage({kind:"rates",rates:data.rates_by_link,flows:data.flows,metrics:LINK_METRICS},location.origin);
+        setText("#modeChipText","实时流量 · "+clockText());
         S.ratesByLink = data.rates_by_link || {};
         S.nodeRates = data.node_rates || {};
-        updateDisplayRates(Date.now());
+        updateDisplayRates();
         RYU_ONLINE = true;
         setSrcStatus("on", "Ryu 实时");
         pollTopology._logged = false;
@@ -2051,6 +2017,10 @@
       body.appendChild(line);
       S.test[key] = line;
     }
+    var output=document.getElementById(key+"Result");
+    if(!output){output=document.createElement("div");output.id=key+"Result";$("#testResults").append(output);}
+    output.textContent=tag+" · "+text;
+    if(/已结束|单次 ·|失败：/.test(text))brief(output.textContent);
     line.lastChild.textContent = text;
     body.scrollTop = body.scrollHeight;
     markTermDot();
@@ -2069,12 +2039,16 @@
     if (id) {
       fetch("/api/" + kind + "/" + id, { method: "DELETE", cache: "no-store" })
         .catch(function () {});
-      if (!silent) addTerm(kind.toUpperCase(), "ret", "任务 " + id + " 已停止");
+      if (!silent) {
+        addTerm(kind.toUpperCase(), "ret", "任务 " + id + " 已停止");
+        var summary=$("#"+(kind==="pingall"?"pingAll":kind)+"LineResult");
+        if(summary)brief("已请求停止 · 最近采样 "+summary.textContent);
+      }
     }
     if (kind === "ping") {
       T.pingWanted = false;
       T.pingRunToken += 1;
-      stopPingFx(true);
+      finishPing();
     }
     updateButtons();
     updateDockStatus();
@@ -2097,7 +2071,7 @@
         T.pingTimer = null;
         T.pingJobId = null;
         T.pingWanted = false;
-        stopPingFx(true);
+        finishPing();
         updateButtons();
         updateDockStatus();
       }
@@ -2115,7 +2089,7 @@
    * 所以拖动、缩放、平移后依然贴着链路。光点用预渲染径向渐变精灵
    * drawImage，不用逐帧 shadowBlur。
    */
-  var FX_FRAME_MS = 33;
+  var FX_FRAME_MS = 0;
   var FX_SPEED = 0.28;          // DOM px/ms，缩放后仍按屏幕像素匀速
   var FX_SAMPLES = 18;          // 每条链路采样段数
   var FX_END_PAUSE_MS = 220;    // 循环到终点后的停顿
@@ -2180,6 +2154,17 @@
     S.path.last = null;
   }
 
+  function finishPing(){
+    var fx=S.ping.fx;
+    if(!fx)return;
+    var delay=Math.max(0,Math.max(900,(fx.totalLen||0)/FX_SPEED)-(performance.now()-fx.started));
+    setTimeout(function(){
+      if(S.ping.fx!==fx)return;
+      var info=S.ping.pathInfo;
+      stopPingFx(false);
+      if(info)showStaticPath(info);
+    },delay);
+  }
   function stopPingFx(clearOverlay) {
     var P = S.ping;
     if (P.fx) {
@@ -2194,12 +2179,6 @@
     }
     if (clearOverlay) {
       hidePathOverlay();
-      /* ping 结束就回到初始状态：光点、路径叠加、流量 hold 一起清掉，
-         不让上一轮的颜色和数字挂在链路上。下一轮轮询会重新建立真实增量。 */
-      resetRatesHold();
-      S.ratesByLink = {};
-      S.nodeRates = {};
-      S.rates = [];
       if (nodes && edges) recompute(true);
       updateStats();
       updateOpenPanels();
@@ -2494,12 +2473,7 @@
 
   /* ---------------- 路径叠加层 ---------------- */
   function setPathState(result, showAll) {
-    /* ping 动画进行中不允许点亮 ov: 箭头（保持「ping 时无箭头」）；
-       只记下结果，结束 ping 后用户可重新计算。 */
-    if (S.ping.fx) {
-      S.path.last = result;
-      return;
-    }
+    if (S.ping.fx) stopPingFx(false);
     var P = S.ping;
     var path = result.path || [];
     P.path = path;
@@ -2579,7 +2553,7 @@
       }, Math.max(65000, Math.round(count * T.interval * 1000) + 15000));
     }).then(function (reply) {
       if (!reply || runToken !== T.pingRunToken) return;
-      stopPingFx(true);
+      finishPing();
       var rtt = reply.rtt_avg_ms == null ? "—" : Number(reply.rtt_avg_ms).toFixed(2) + " ms";
       addTerm("PING", "ok", "真实结果 · 已发 " + reply.sent + " / 收 " +
         reply.received + " · 丢包 " + (reply.loss == null ? "—" : reply.loss + "%") +
@@ -3147,7 +3121,7 @@
 
   /* 顶部状态文案（编辑模式退出时复位） */
   function resetChromeText() {
-    setText("#modeChipText", "实时流量 · 每 2s 轮询");
+    setText("#modeChipText", "实时流量 · 连续采样");
     setText("#modeNote", "流表 byte_count 增量计算链路速率；测试任务运行期间自动切到 300ms 快轮询。");
   }
 
@@ -3695,10 +3669,12 @@
   /* ------------------------------------------------------------------ *
    * Ryu 探测
    * ------------------------------------------------------------------ */
+  var embedView = new URLSearchParams(location.search).get("embed");
   var APP_VIEW_KEY = "sdnviz.appView";
   var appView = "live";
 
   function setAppView(view, silent) {
+    if(embedView) view=embedView==="routing"?"showcase":"live";
     view = view === "showcase" ? "showcase" : "live";
     if (view === "showcase" && EDITOR.active) {
       if (!window.confirm("进入展示页会退出编辑器，草稿仍保留，是否继续？")) {
@@ -3736,7 +3712,7 @@
       }
     }
     if (!silent) {
-      try { localStorage.setItem(APP_VIEW_KEY, view); } catch (e) {}
+      try { if(!embedView)localStorage.setItem(APP_VIEW_KEY, view); } catch (e) {}
     }
     document.dispatchEvent(new CustomEvent("appviewchange", {
       detail: { view: view, wasShowcase: wasShowcase }
@@ -3744,9 +3720,32 @@
     return true;
   }
 
+  var healthStream,healthLast=0,checking=false;
+  function watchHealth(){
+    if(embedView==="routing")return;
+    if(window.EventSource){
+      healthStream=new EventSource("/api/health/events");
+      healthStream.onmessage=function(e){
+        healthLast=Date.now();
+        acceptHealth(JSON.parse(e.data));
+      };
+      healthStream.onerror=function(){healthLast=0;probeHealth();};
+    }
+    setInterval(function(){if(Date.now()-healthLast>2500)probeHealth();},1000);
+  }
   function probeHealth() {
     if (document.body.classList.contains("is-showcase")) return;
+    if(checking)return;
+    checking=true;
+    var start=Date.now();
     fetchJSON("/api/health", 3000).then(function (health) {
+      if(healthLast<start)acceptHealth(health);
+    }).catch(function(){
+      if(healthLast<start)acceptHealth({ryu:{online:false},agent:{online:false}});
+    }).finally(function(){checking=false;});
+  }
+  function acceptHealth(health){
+      setText("#sampleAt",(health.sampled?"状态推送 ":"备用查询 ")+clockText()+(health.agent?.rebuilding?" · 重建中":""));
       RYU_ONLINE = !!(health.ryu && health.ryu.online);
       AGENT_ONLINE = !!(health.agent && health.agent.online);
       if (health.agent && health.agent.spec) {
@@ -3756,12 +3755,6 @@
       else if (!AGENT_ONLINE) setSrcStatus("warn", "Ryu 在线 · 代理离线");
       else setSrcStatus("on", "Ryu + 代理在线");
       updateDockStatus();
-    }).catch(function () {
-      RYU_ONLINE = false;
-      AGENT_ONLINE = false;
-      setSrcStatus("off", "后端不可达");
-      updateDockStatus();
-    });
   }
 
   function fmtBytes(n) {
@@ -3814,6 +3807,7 @@
     updateStats();
     var savedView = "live";
     try { savedView = localStorage.getItem(APP_VIEW_KEY) || "live"; } catch (e) {}
+    if(embedView)savedView=embedView==="routing"?"showcase":"live";
     if (savedView === "showcase") {
       setAppView("showcase", true);
     } else {
@@ -3822,7 +3816,7 @@
       startTraffic();
       probeHealth();
     }
-    setInterval(probeHealth, 5000);
+    watchHealth();
   }
 
   // 移动端侧栏
@@ -3844,7 +3838,7 @@
     stopDragTug(true);
     stopTraffic();
     stopPingFx(true);
-    resetRatesHold();
+    S.ratesByLink = {};
     hideInspector();
     hideEdge();
     document.body.classList.add("is-editing");
@@ -3908,7 +3902,7 @@
   var SIDE_W_KEY = "sdnviz.sidebarW";
   var SIDE_W_DEFAULT = 344;
   var SIDE_W_MIN = 260;
-  var SIDE_W_MAX = 620;
+  var preferredWidth = SIDE_W_DEFAULT;
   var sideResizeAt = 0;      // 侧栏拖拽时间戳：供 ResizeObserver 跳过自动 fit
   var sideResizeFrame = 0;
   var sideTabCur = "overview";
@@ -3980,13 +3974,18 @@
   }
 
   function applySideWidth(px, persist) {
-    // 上限还受窗口限制：画布至少留 ~560px，窄屏拖不出「侧栏吃掉整个窗口」
-    var max = Math.min(SIDE_W_MAX, Math.max(SIDE_W_MIN, window.innerWidth - 560));
-    var width = Math.round(Math.max(SIDE_W_MIN, Math.min(max, px)));
+    var viewport = window.innerWidth;
+    var max = viewport <= 980 ? viewport - 36 : viewport - 340;
+    var min = Math.min(SIDE_W_MIN, max);
+    var width = Math.round(Math.max(min, Math.min(max, px)));
+    sideResizer.setAttribute("aria-valuemin", min);
+    sideResizer.setAttribute("aria-valuemax", max);
+    sideResizer.setAttribute("aria-valuenow", width);
     html.style.setProperty("--side-w", width + "px");
     sideResizeAt = Date.now();
     canvasResizeNow();
     if (persist) {
+      preferredWidth = width;
       try { localStorage.setItem(SIDE_W_KEY, String(width)); } catch (e) {}
     }
     return width;
@@ -4011,9 +4010,7 @@
 
     sideResizer.addEventListener("pointermove", function (ev) {
       if (!sideDragging) return;
-      var rect = workspace.getBoundingClientRect();
-      var pad = parseFloat(getComputedStyle(workspace).paddingLeft) || 0;
-      applySideWidth(ev.clientX - rect.left - pad);
+      applySideWidth(ev.clientX - $("#sidebar").getBoundingClientRect().left);
     });
 
     function endSideDrag(ev) {
@@ -4041,7 +4038,11 @@
     });
 
     var savedW = parseInt(localStorage.getItem(SIDE_W_KEY), 10);
-    if (savedW) applySideWidth(savedW, false);
+    preferredWidth = savedW || SIDE_W_DEFAULT;
+    applySideWidth(preferredWidth, false);
+    window.addEventListener("resize", function () {
+      if (!sideDragging) applySideWidth(preferredWidth, false);
+    });
   }
 
   // 调试出口（自动化验证用）

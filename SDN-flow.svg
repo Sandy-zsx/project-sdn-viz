@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900"><rect width="1600" height="900" fill="#F5F8FC"/>
+<text x="800" y="74.1" font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="46" text-anchor="middle" fill="#102C49">SDN 全网流量测量与推断流程</text>
+<rect x="64" y="120" width="452" height="166" rx="16" fill="white" stroke="#CDDAE7" stroke-width="1.5"/>
+<text x="290" y="168.5" font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="30" text-anchor="middle" fill="#185CC0">搭建网络与计算路由</text>
+<text x="290" y="219.05" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="23" text-anchor="middle" fill="#374F67">Mininet 与 Open vSwitch 搭建网络</text>
+<text x="290" y="257.05" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="23" text-anchor="middle" fill="#374F67">Ryu 获取拓扑、计算路径并下发流表</text>
+<polyline points="517,203 558,203" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polygon points="558,195 572,203 558,211" fill="#597792"/>
+<rect x="574" y="120" width="452" height="166" rx="16" fill="white" stroke="#CDDAE7" stroke-width="1.5"/>
+<text x="800" y="168.5" font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="30" text-anchor="middle" fill="#185CC0">分配测量表项</text>
+<text x="800" y="219.05" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="23" text-anchor="middle" fill="#374F67">根据流路径构建流与交换机的二分图</text>
+<text x="800" y="257.05" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="23" text-anchor="middle" fill="#374F67">在表项容量限制下用最大流算法分配</text>
+<polyline points="1027,203 1068,203" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polygon points="1068,195 1082,203 1068,211" fill="#597792"/>
+<rect x="1084" y="120" width="452" height="166" rx="16" fill="white" stroke="#CDDAE7" stroke-width="1.5"/>
+<text x="1310" y="168.5" font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="30" text-anchor="middle" fill="#185CC0">采集流量计数</text>
+<text x="1310" y="219.05" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="23" text-anchor="middle" fill="#374F67">通过 OpenFlow 读取链路总字节数</text>
+<text x="1310" y="257.05" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="23" text-anchor="middle" fill="#374F67">及已分配测量表项的逐流字节数</text>
+<polyline points="1310,287 1310,325" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polygon points="1302,325 1310,339 1318,325" fill="#597792"/>
+<rect x="64" y="342" width="1472" height="132" rx="16" fill="#102C49" stroke="#102C49" stroke-width="1.5"/>
+<text x="800" y="387.8" font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="28" text-anchor="middle" fill="#BCDCFF">根据转发路径构建链路与流的关联矩阵</text>
+<text x="800" y="444.2" font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="32" text-anchor="middle" fill="white">每条链路的剩余字节数  =  链路总字节数  −  经过该链路的已测流字节数之和</text>
+<polyline points="420,499 1180,499" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polyline points="800,475 800,499" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polyline points="420,499 420,511" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polygon points="412,511 420,525 428,511" fill="#597792"/>
+<polyline points="1180,499 1180,511" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polygon points="1172,511 1180,525 1188,511" fill="#597792"/>
+<polyline points="420,720 1180,720" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polyline points="420,696 420,720" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polyline points="1180,696 1180,720" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polyline points="800,720 800,732" fill="none" stroke="#597792" stroke-width="3.5"/>
+<polygon points="792,732 800,746 808,732" fill="#597792"/>
+<rect x="64" y="528" width="712" height="166" rx="16" fill="#E7F6F3" stroke="#A7D9D0" stroke-width="1.5"/>
+<text x="420" y="576.85" font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="31" text-anchor="middle" fill="#007767">估计未测流量</text>
+<text x="420" y="625.75" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="25" text-anchor="middle" fill="#374F67">根据剩余字节数和未测流的路径建立方程组</text>
+<text x="420" y="664.75" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="25" text-anchor="middle" fill="#374F67">采用非负最小二乘等算法估计各流的字节数</text>
+<rect x="824" y="528" width="712" height="166" rx="16" fill="#E7F6F3" stroke="#A7D9D0" stroke-width="1.5"/>
+<text x="1180" y="576.85" font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="31" text-anchor="middle" fill="#007767">判断流量能否唯一确定</text>
+<text x="1180" y="625.75" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="25" text-anchor="middle" fill="#374F67">计算未测流对应的关联矩阵的零空间</text>
+<text x="1180" y="664.75" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="25" text-anchor="middle" fill="#374F67">逐流判断方程组能否唯一确定该流的字节数</text>
+<rect x="64" y="749" width="1472" height="121" rx="16" fill="#E6EFFD" stroke="#BCCFEE" stroke-width="1.5"/>
+<text x="800" y="792.8" font-family="Microsoft YaHei, sans-serif" font-weight="700" font-size="28" text-anchor="middle" fill="#185CC0">Flask 提供数据接口，前端展示网络拓扑、测量分配和推断结果</text>
+<text x="800" y="841.4" font-family="Microsoft YaHei, sans-serif" font-weight="400" font-size="24" text-anchor="middle" fill="#374F67">通过离线仿真和 Mininet 实测，对比不同路由、表项容量和算法下的测量覆盖率、流量可辨识率及推断误差</text>
+</svg>

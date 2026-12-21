@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>窗纱拓扑 · SDN 可视化 UI 概念稿</title>
+<style>html body select,html body option,html body select[id],html body select[class]{background:#eceeef!important;color:#000!important;color-scheme:light}#brief{position:fixed;right:14px;bottom:14px;z-index:99999;padding:14px;max-width:min(420px,90%);white-space:pre-line;box-shadow:0 6px 25px #16363630;border-radius:9px;background:#153d40;color:white;font:14px/1.7 system-ui;cursor:pointer}</style>
+<script>function brief(msg){let b=document.getElementById('brief')||document.createElement('button');b.id='brief';b.textContent='实验简报　×\n'+msg;b.onclick=()=>b.remove();document.body.append(b);clearTimeout(b.timer);b.timer=setTimeout(()=>b.remove(),12000)}</script><title>网络拓扑与路由</title>
 <link rel="stylesheet" href="/static/css/tokens.css">
 <link rel="stylesheet" href="/static/css/base.css">
 <link rel="stylesheet" href="/static/css/shell.css">
@@ -13,6 +14,7 @@
 <link rel="stylesheet" href="/static/css/library.css">
 <link rel="stylesheet" href="/static/css/p3ui.css">
 <link rel="stylesheet" href="/static/css/showcase.css">
+<link rel="stylesheet" href="/static/css/workbench.css">
 </head>
 <body>
 
@@ -36,12 +38,14 @@
         </svg>
       </span>
       <div class="brand-text">
-        <span class="brand-name">窗纱拓扑</span>
-        <span class="brand-sub">SDN 可视化平台 · 深度交互稿</span>
+        <span class="brand-name">网络拓扑与路由</span>
+        <span class="brand-sub">Mininet / OpenFlow</span>
       </div>
     </div>
 
     <nav class="app-nav" role="tablist" aria-label="主视图">
+      <a class="app-nav-btn" href="http://127.0.0.1:8100/fusion">融合实验室</a>
+      <a class="app-nav-btn" href="http://127.0.0.1:8100/">P4 流测量与推断</a>
       <button type="button" class="app-nav-btn is-active" id="appTabLive"
               data-app-view="live" role="tab" aria-selected="true"
               aria-controls="liveWorkspace">实时网络与压测</button>
@@ -95,7 +99,7 @@
           </section>
 
           <section class="panel-block">
-            <h2 class="block-title">运行状态</h2>
+            <h2 class="block-title">运行状态</h2><small id="sampleAt" title="服务端约每 500 毫秒探测，异常时切换备用查询"></small>
             <div class="ds-list" id="dockStatus">
               <span class="ds" id="dsRyu"><i></i>Ryu</span>
               <span class="ds" id="dsAgent"><i></i>Agent</span>
@@ -159,7 +163,8 @@
 
           <section class="panel-block">
             <h2 class="block-title">采样说明</h2>
-            <p class="mode-note" id="modeNote">以 2 秒为周期采样流表增量，颜色随真实速率变化；点击节点看流表，点击链路看链路参数。</p>
+            <button id="seeRates" type="button" class="ctl-btn" hidden>查看实时链路监测 ↓</button>
+            <p class="mode-note" id="modeNote">连续采样流表增量，颜色随真实速率变化；点击节点看流表，点击链路看链路参数。</p>
           </section>
         </div>
 
@@ -282,7 +287,7 @@
         <div class="side-pane" id="paneTest" role="tabpanel"
              aria-labelledby="tabTest" data-side-pane="test" hidden>
           <section class="panel-block ctl-card" id="testCard">
-            <h2 class="block-title">主机测试</h2>
+            <h2 class="block-title">主机测试</h2><div id="testResults" aria-live="polite" style="padding:8px;color:#13393c;background:#edf4ed;line-height:1.7">最近测试结果</div>
             <div class="ctl-fields">
               <label class="ctl-field">源
                 <select id="pingSrc" aria-label="源主机">
@@ -383,7 +388,7 @@
       <div class="edge-tip" id="edgeTip" hidden></div>
 
       <div class="stage-chips">
-        <span class="chip mode-chip"><i class="dot"></i><span id="modeChipText">实时流量 · 每 2s 轮询</span></span>
+        <span class="chip mode-chip"><i class="dot"></i><span id="modeChipText">实时流量 · 连续采样</span></span>
         <span class="chip ghost" id="topoChip">等待拓扑…</span>
       </div>
 
@@ -475,7 +480,7 @@
 
         <div class="editor-panel-common" id="editorPanelCommon">
           <div class="editor-field">
-            <label for="edName">拓扑名称</label>
+            <label for="edName">DIY 拓扑名称（应用后同步测量）</label>
             <input id="edName" type="text" maxlength="48" autocomplete="off">
           </div>
           <div class="editor-stats" id="edStats">—</div>
@@ -848,6 +853,10 @@
   </section>
 </div>
 
+<details id="linkMonitor" hidden>
+  <summary>实时链路监测 · 峰值曲线与双向速率</summary>
+  <iframe title="实时链路监测" data-src="/static/traffic.html"></iframe>
+</details>
 <script src="/static/vendor/vis-network.min.js"></script>
 <script src="/static/vendor/echarts.min.js"></script>
 <script type="module" src="/static/js/app.js"></script>
@@ -855,5 +864,37 @@
 <script type="module" src="/static/js/library.js"></script>
 <script type="module" src="/static/js/p3ui.js"></script>
 <script type="module" src="/static/js/showcase.js"></script>
+<script>
+if (window.parent !== window && new URLSearchParams(location.search).has('embed')) {
+  document.body.classList.add('desk-panel');
+  const routing=new URLSearchParams(location.search).get('embed')==='routing';
+  const monitor=document.querySelector('#linkMonitor')
+  monitor.hidden=routing;
+  if(!routing){
+    const rateFrame=monitor.querySelector('iframe')
+    rateFrame.src=rateFrame.dataset.src
+    const jump=document.querySelector('#seeRates')
+    jump.hidden=false
+    jump.onclick=()=>{
+      if(document.querySelector('#sidebar').classList.contains('is-open'))document.querySelector('#panelToggle').click()
+      monitor.open=true;monitor.scrollIntoView({block:'start'})
+    }
+    window.addEventListener('message',e=>{
+      if(e.origin===location.origin&&e.source===monitor.querySelector('iframe').contentWindow&&e.data?.kind==='size')
+        monitor.querySelector('iframe').style.height=e.data.height+'px'
+    })
+  }
+  // Preserve wheel scrolling over vis-network while retaining deliberate zoom.
+  window.addEventListener('wheel',event=>{
+    if(!event.altKey&&!event.ctrlKey&&event.target.closest('#topology,.showcase-canvas')){
+      event.stopImmediatePropagation();
+    }
+  },{capture:true,passive:true});
+  const nav=document.querySelector('.app-nav');if(nav)nav.hidden=true;
+  if(nav)nav.style.display = 'none';
+  if(new URLSearchParams(location.search).get('embed')==='routing')
+    document.querySelector('#showcaseExit').style.display='none';
+}
+</script>
 </body>
 </html>

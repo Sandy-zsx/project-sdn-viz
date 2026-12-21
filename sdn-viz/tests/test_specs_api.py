@@ -190,6 +190,13 @@ class SpecsApiTest(unittest.TestCase):
         with open(os.path.join(self.dir, one), "r", encoding="utf-8") as handle:
             self.assertEqual(json.load(handle)["name"], "other")
 
+    def test_diy_chinese_title(self):
+        title = "双路径负载均衡"
+        data = self.client.post("/api/specs/save",json={"spec":dict(OTHER_SPEC,name=title),"name":title}).get_json()
+        self.assertIn(title,data["file"])
+        response = self.client.post("/api/specs/load",json={"file":data["file"]})
+        self.assertEqual(response.get_json()["spec"]["name"],title)
+
     def test_save_chinese_name_falls_back(self):
         data = self.client.post("/api/specs/save",
                                 json={"spec": OTHER_SPEC, "name": "拓扑"}).get_json()

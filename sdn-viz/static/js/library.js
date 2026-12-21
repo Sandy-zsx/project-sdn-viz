@@ -117,7 +117,8 @@
       head.className = "spec-file-head";
       var name = document.createElement("span");
       name.className = "spec-file-name";
-      name.textContent = info.file;
+      var uses={p3_grid4x4:'网格 · 多路径负载均衡',p3_dumbbell:'哑铃 · 瓶颈拥塞',p3_funnel_single_sink:'漏斗 · 多源汇聚',demo_custom_trap:'贪心路由局限',demo_weighted_ladder:'阶梯 · 加权绕行',demo_weighted_ring:'环形 · 路径代价',demo_weighted_mesh:'网状 · 加权选路',random20:'随机异构链路',grid20:'大规模网格',sample_3x3:'小网格入门',fusion_validation_9:'融合测量验证',validation_dumbbell:'哑铃验证','template-ring-6s4h':'环形冗余','template-star-9s9h':'星形汇聚'};
+      name.textContent = [uses[info.name],info.name,info.file].filter(Boolean).join(' · ');
       head.appendChild(name);
 
       var badges = document.createElement("span");

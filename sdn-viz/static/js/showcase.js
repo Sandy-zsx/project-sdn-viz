@@ -109,6 +109,7 @@
   }
 
   function setState(text, running) {
+    if(text.includes("播放完成")) brief(S.algo+" · "+text+" · "+(S.steps.filter(s=>s.kind==="path").at(-1)?.text||$("#showcaseStep").textContent));
     var el = $("#showcaseAlgoState");
     if (!el) return;
     el.textContent = text || "";
@@ -2511,6 +2512,7 @@
       S.compare.loading = false;
       renderCompareRuns();
       renderCompareCharts();
+      if(S.tab==="compare")brief("本机历史采集 · "+group.name+" · 峰值利用率\n"+filtered.datasets.filter(d=>!d.invalid&&d.summary?.peak_max_util!=null&&S.compare.strategies.includes(d.strategy)).map(d=>d.strategy+" / "+d.label+" "+Number(d.summary.peak_max_util).toFixed(2)+"%").join("　"));
       setTimeout(resizeCompareCharts, 30);
     });
   }
@@ -3045,6 +3047,7 @@
     updateLimitationFlowButtons();
     paintLimitationFrame();
     if (fromPlay && idx >= max) {
+      if(steps.length)brief($("#limitKnowledgeTitle").textContent+" · "+$("#limitT").textContent+" · 峰值 "+$("#limitMax").textContent+" · 平均 "+$("#limitAvg").textContent+" · 超卖 "+$("#limitOvercommit").textContent);
       stopLimitationPlay();
     }
   }
@@ -3060,6 +3063,7 @@
     if (!S.limitation.playing) return;
     var steps = limitationSteps(S.limitation.data);
     if (!steps.length || S.limitation.index >= steps.length - 1) {
+
       stopLimitationPlay();
       return;
     }
@@ -3217,6 +3221,7 @@
     S.needsFit = true;
     stopPlayback(true);
     S.steps = [];
+    ["#showcasePlay","#showcaseReplay","#showcaseStepBtn"].forEach(id=>$(id).disabled=true);
     hideShowcaseInspect();
     hideEdgeTip();
     refreshInfo();
@@ -3230,6 +3235,7 @@
       refreshInfo();
       if (isShowcase()) renderTopology();
       buildSteps();
+      ["#showcasePlay","#showcaseReplay","#showcaseStepBtn"].forEach(id=>$(id).disabled=false);
       setStatus("算法示意 · 选择算法后点击播放（不自动播放）" +
         " · 可拖动节点、点击节点/链路查看详情" +
         (topo.source === "library" ? " · 来自实时拓扑库" : ""));

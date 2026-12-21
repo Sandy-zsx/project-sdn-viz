@@ -38,6 +38,10 @@ class FakeOfproto(object):
 
 class FakeParser(object):
     @staticmethod
+    def OFPInstructionGotoTable(table_id):
+        return ("goto", table_id)
+
+    @staticmethod
     def OFPMatch(**kwargs):
         return SimpleNamespace(kind="match", **kwargs)
 

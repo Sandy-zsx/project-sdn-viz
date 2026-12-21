@@ -1,0 +1,50 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html body select,html body option,html body select[id],html body select[class]{background:#eceeef!important;color:#000!important;color-scheme:light}#brief{position:fixed;right:14px;bottom:14px;z-index:99999;padding:14px;max-width:min(420px,90%);white-space:pre-line;box-shadow:0 6px 25px #16363630;border-radius:9px;background:#285987;color:white;font:14px/1.7 system-ui;cursor:pointer}select{max-width:100%}.scroll{overflow:auto}.scroll td,.scroll th{white-space:nowrap}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px}.card{border:1px solid #d7e1ed;border-radius:8px;padding:10px;background:#f7faff;min-width:0}#evidence svg{cursor:zoom-in}dialog{width:94vw;background:#ffffff;border:none}dialog svg{width:100%;max-width:none!important}#evidence button,#summaryBox button{margin:3px;padding:4px 9px}input[type=range]{width:60%}details{padding:10px}details details{overflow:auto}abbr{cursor:help}#summaryBox{position:sticky;left:0}#report>table{font-size:14px}#archive{max-width:95%}body.research #report,body.research #runPanel>.tools,body.research #runPanel>h2{display:none}
+body.research #runPanel{padding:4px 14px}
+body.research #runPanel p:empty{display:none}
+body{overscroll-behavior-y:contain}#archive{width:100%}#archiveState{overflow-wrap:anywhere}
+#runPanel .tools{gap:10px}h4{margin-bottom:6px}main{padding:8px 2vw}th{background:#edf5ff;color:#335374}tbody tr:hover{background:#f0f7ff}button{background:#e6f1ff;border:1px solid #c4d8ef;color:#214f80;border-radius:6px;cursor:pointer}button:enabled:hover{filter:brightness(.96)}input,meter{accent-color:#377fc6}
+</style>
+<script>function brief(msg){let b=document.getElementById('brief')||document.createElement('button');b.id='brief';b.textContent='实验简报　×\n'+msg;b.onclick=()=>b.remove();document.body.append(b);clearTimeout(b.timer);b.timer=setTimeout(()=>b.remove(),12000)}</script><title>融合实验室 · SDN</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f1f5fa;color:#24364b;font:15px/1.55 system-ui}main{max-width:1540px;margin:auto;padding:18px 3vw}header,.tools{display:flex;align-items:center;gap:16px;flex-wrap:wrap}header{justify-content:space-between}h1{font-size:25px;margin:0}a{color:#2166aa}section,details{background:#ffffff;border:1px solid #d7e1ed;margin:14px 0;padding:16px;border-radius:12px}summary{cursor:pointer;font-weight:650}iframe{display:block;width:100%;height:68vh;border:1px solid #d7e1ed;border-radius:8px}select,input,button{font:inherit;border:1px solid #b9c9db;border-radius:6px;padding:6px}input{width:60px}button{cursor:pointer}#go{background:#276cb0;color:white;border:0;padding:10px 18px}button:disabled{opacity:.5}#state{color:#536980}#report{overflow:auto}#report>summary{position:sticky;left:0;color:#234c77;background:#e7f2ff;padding:10px 12px;border-radius:7px;font-size:17px}#report>summary::after{content:"展开";float:right;font-size:14px}#report[open]>summary::after{content:"收起"}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:7px;border-bottom:1px solid #ddd}#msg{font-weight:600}label{white-space:nowrap}h2{font-size:18px}
+select{max-width:100%}.scroll{overflow:auto}.scroll td,.scroll th{white-space:nowrap}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px}.card{border:1px solid #d7e1ed;border-radius:8px;padding:10px;background:#f7faff;min-width:0}#evidence svg{cursor:zoom-in}dialog{width:94vw;background:#ffffff;border:none}dialog svg{width:100%;max-width:none!important}#evidence button,#summaryBox button{margin:3px;padding:4px 9px}input[type=range]{width:60%}details{padding:10px}details details{overflow:auto}abbr{cursor:help}#summaryBox{position:sticky;left:0}#report>table{font-size:14px}#archive{max-width:95%}body.research #report,body.research #runPanel>.tools,body.research #runPanel>h2{display:none}
+body.research #runPanel{padding:4px 14px}
+body.research #runPanel p:empty{display:none}
+body{overscroll-behavior-y:contain}#archive{width:100%}#archiveState{overflow-wrap:anywhere}
+#runPanel .tools{gap:10px}h4{margin-bottom:6px}main{padding:8px 2vw}</style><main><header><h1>融合实验室</h1><nav><a href="http://127.0.0.1:8000/">P3 主平台</a>　<a href="/">P4 离线实验</a></nav></header>
+<details open id="design"><summary>设计与应用真实拓扑</summary><p>在下方点击「编辑拓扑」，画出交换机、主机和链路，再点击「应用至 Mininet」。应用会替换当前共享网络。测量端点使用标准地址的 h1～h4，至少两台须接在不同交换机上。</p><iframe title="真实网络编辑器" src="http://127.0.0.1:8000/?embed=fusion"></iframe></details>
+<section id="runPanel"><h2>真实 UDP 测量与推断</h2><p id="state" aria-live="polite"></p><div class="tools">
+<label>路由 <select id="strategy"><option>spf</option><option>mst</option><option>custom</option></select></label>
+<label>流数 <input id="flows" type="number" min="1" max="50" value="12" required></label>
+<label><input type="checkbox" style="width:auto" id="autoCapacity" checked> 自动 C* − 1</label>
+<label>每台容量 <input id="capacity" type="number" min="0" max="12" value="1" required disabled></label>
+<input type="range" aria-label="每台容量" id="realSlider" min="0" max="12" value="1" disabled>
+<small>支持 1～50 条流。自动容量按本轮实际路径计算。滑块调整不会发流。</small>
+<select id="method" aria-label="分配方法"><option value="max">最大覆盖</option><option value="rank">优先可辨识</option></select>
+<select id="algorithm" aria-label="推断方法"><option>NNLS</option><option>LS</option><option>Ridge</option><option>Lasso</option><option>Bayesian</option></select><button id="go" disabled>发流并测量</button></div><p id="msg" role="status"></p></section>
+<details id="report" hidden open><summary>本轮测量结果</summary><p id="metrics"></p><button id="download">导出实验 JSON</button><table><thead><tr><th>流</th><th>端点</th><th>实际路径</th><th>测量位置</th><th>状态</th><th>参考 B</th><th>测量 / 估计 B</th><th>绝对误差 B</th></tr></thead><tbody></tbody></table></details>
+<script>
+const $=id=>document.getElementById(id);let running=false,result
+async function refresh(){try{const x=await (await fetch('/api/fusion/state')).json();$('state').dataset.name=x.name||'';$('state').textContent=(x.name||'等待拓扑')+'　交换机 '+(x.switches??'—')+'　主机 '+(x.hosts??'—')+'　'+(x.ready?'拓扑已就绪':'正在等待网络');$('go').disabled=running||!x.ready||x.busy}catch{$('state').textContent='无法连接实验服务';$('go').disabled=true}}
+let lastRun
+function syncCapacity(){
+ const n=+$('flows').value,auto=$('autoCapacity').checked
+ const best=lastRun?.flows.length===n&&lastRun.strategy===$('strategy').value?lastRun.best:null
+ $('capacity').max=n
+ if(+$('capacity').value>n)$('capacity').value=n
+ $('capacity').disabled=$('realSlider').disabled=auto
+ $('capacity').parentElement.hidden=auto
+ $('realSlider').hidden=auto
+ $('realSlider').max=best===null?n:Math.min(n,Math.max(best+2,+$('capacity').value))
+ $('realSlider').value=$('capacity').value
+}
+$('autoCapacity').onchange=$('flows').onchange=$('strategy').onchange=$('capacity').oninput=syncCapacity
+$('realSlider').oninput=()=>{$('capacity').value=$('realSlider').value}
+syncCapacity()
+function show(x){lastRun=x;syncCapacity();$('report').open=true;$('report').hidden=researchOnly;$('metrics').textContent=(x.topology||'历史网格')+'　'+x.strategy+'　容量 '+x.c+'　C* '+x.best+'　C / C* '+(100*x.c/x.best).toFixed(1)+'%'+'　直接测量 '+Object.keys(x.a).length+'/'+x.flows.length+'　可唯一推断 '+x.unique.filter(Boolean).length+'　未知流 RMSE '+(x.U.length?x.rmse.toFixed(1)+' B':'无未知流');if(researchOnly)return;let body=document.querySelector('#report > table tbody');body.replaceChildren();x.flows.forEach((f,i)=>{let j=x.U.indexOf(i),value=j<0?x.known[i]:x.est[j];let row=body.insertRow();[f.id,f.tuple.slice(0,2).join(' → '),f.path.map(v=>'s'+v).join(' → '),j<0?'s'+x.a[i]:'—',j<0?'直接测量':x.unique[j]?'可唯一推断':'不可唯一辨识',x.truth[i],value.toFixed(1),Math.abs(value-x.truth[i]).toFixed(1)].forEach(v=>row.insertCell().textContent=v)})}
+$('go').onclick=async()=>{if(running||!$('flows').reportValidity()||!$('capacity').reportValidity())return;running=true;$('go').disabled=true;$('design').open=false;$('design').inert=true;$('report').hidden=true;$('msg').textContent='正在当前网络安装规则、发送 UDP 并读取计数器…';try{let params={};for(let id of ['strategy','method','algorithm','flows','capacity'])params[id]=['flows','capacity'].includes(id)?+$(id).value:$(id).value;if($('autoCapacity').checked)params.capacity='auto';let r=await fetch('/api/fusion/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(params)}),x=await r.json();if(!x.ok)throw Error(x.error||r.status);result=x.result;$('capacity').value=result.c;show(result);await loadHistory(x.key);sync.postMessage(x.key);brief($('metrics').textContent+' · C* '+x.result.best);$('msg').textContent='实验完成，临时规则已清理。'}catch(e){$('msg').textContent='实验未完成：'+e.message}finally{running=false;$('design').inert=false;refresh()}}
+$('download').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(result,null,2)]));a.download='fusion-'+result.time+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+if(parent!==window){document.querySelector('header').hidden=true;document.querySelector('header').style.display='none';$('design').hidden=true;$('design').querySelector('iframe').remove()}
+window.onmessage=e=>{if(e.source===parent&&e.data?.kind==='network-changed')refresh()}
+refresh();setInterval(refresh,2500)
+</script><section id="advanced" hidden></section><script src="/web/advanced.js"></script><script src="/web/studies.js"></script><script src="/web/observations.js"></script></main></html>

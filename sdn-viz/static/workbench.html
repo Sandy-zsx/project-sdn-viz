@@ -1,0 +1,74 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SDN 网络测量工作台</title>
+<style>
+*{box-sizing:border-box}body{margin:0;display:flex;height:100dvh;font:14px system-ui;color:#24364b;background:#e4ebf3;overflow:hidden}
+aside{width:184px;background:#f1f6fc;color:#24364b;border-right:1px solid #c9d7e6;padding:14px 10px;overflow:auto}h1{font-size:18px;margin:4px 6px 24px}small{display:block;color:#586b81;margin:14px 6px 6px}button{font:inherit;cursor:pointer;border:0;background:transparent;color:inherit;border-radius:5px;padding:8px}aside button:hover,aside button.on{background:#cde5ff}nav button{display:block;width:100%;text-align:left;margin:3px 0}main{flex:1;position:relative;min-width:0;margin:6px}section{position:absolute;display:flex;flex-direction:column;border-radius:7px;overflow:hidden;background:#ffffff;border:2px solid transparent}section.active{border-color:#549de1}section[hidden]{display:none}header{display:flex;align-items:center;padding-left:10px;background:#f5f9ff;cursor:grab}strong{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header button:hover{background:#dbeafe}iframe{border:0;flex:1;width:100%;min-height:0}i{position:absolute;touch-action:none;z-index:3}body.busy iframe{pointer-events:none}section:fullscreen{width:100%!important;height:100%!important} @media(max-width:850px){aside{width:122px;font-size:12px;padding:6px}h1{font-size:15px}}
+aside button.on{color:#154e86;font-weight:650}hr{border:0;border-top:1px solid #d1ddeb}section.active header{background:#dfedff;color:#214f80}section:not(.active){border-color:#d4dfea}
+</style><aside><h1>SDN · 工作台</h1><small>选择区域后点击或拖入</small><nav></nav><small>分屏布局</small><div id="modes"></div><hr><button id="save">保存布局</button><button id="reset">恢复默认</button><small id="note">拖动标题交换位置<br>拖动分隔线调整大小<br>板块内滚动查看内容<br>按住 Alt 滚轮缩放拓扑</small></aside><main></main>
+<script>
+const base='http://127.0.0.1:8100', panels={
+ network:['网络设计与实时压测','/?embed=network'],measure:['真实测量与推断',base+'/fusion?embed=measure'],research:['研究分析',base+'/fusion?embed=research'],routing:['路由原理与场景','/?embed=routing'],model:['模型与标准案例',base+'/?embed=model'],guide:['学习指南','/static/guide.html']}
+const main=document.querySelector('main'),key='sdn.desk.v2',defaults=()=>({mode:0,x:50,y:50,ids:['network','measure','research','routing']})
+let layout=JSON.parse(localStorage.getItem(key)||'null')||defaults(),active=0,drag=null
+// Migrate only the retired panel, preserving user positions and divider sizes.
+const replacement=['measure','research','routing','model'].find(id=>!layout.ids.includes(id))
+layout.ids=layout.ids.map(id=>id==='traffic'?replacement:id)
+const frames={},slots=[],buttons={}
+function persist(){localStorage.setItem(key,JSON.stringify(layout))}
+function place(id,i){
+ const old=layout.ids.indexOf(id)
+ if(id&&old>=0)layout.ids[old]=layout.ids[i]
+ layout.ids[i]=id;active=i;render()
+}
+function button(el,title,fn){let b=document.createElement('button');b.textContent=title;b.onclick=fn;el.append(b);return b}
+function draggable(el,get){el.draggable=true;el.ondragstart=e=>{drag=get();e.dataTransfer.setData('text/plain',drag);document.body.classList.add('busy')};el.ondragend=()=>{drag=null;document.body.classList.remove('busy')}}
+for(const [id,[name]] of Object.entries(panels)){
+ let b=buttons[id]=button(document.querySelector('nav'),name,()=>place(id,active));draggable(b,()=>id)
+}
+;['单屏','左右','上下','四宫格'].forEach((n,i)=>button(modes,n,()=>{layout.mode=i;active=0;render()}))
+for(let i=0;i<4;i++){
+ let s=document.createElement('section');slots.push(s);main.append(s)
+ s.innerHTML='<header><strong></strong></header>';let h=s.firstChild
+ h.onpointerdown=()=>{active=i;render()};draggable(h,()=>layout.ids[i])
+ button(h,'放大查看',()=>document.fullscreenElement?document.exitFullscreen():s.requestFullscreen())
+ button(h,'×',()=>{if(document.fullscreenElement)document.exitFullscreen();place(null,i)})
+ s.ondragover=e=>e.preventDefault();s.ondrop=e=>{e.preventDefault();if(drag in panels)place(drag,i)}
+}
+function divider(axis){
+ let el=document.createElement('i');main.append(el)
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);document.body.classList.add('busy')}
+ el.onpointermove=e=>{if(!el.hasPointerCapture(e.pointerId))return
+ let r=main.getBoundingClientRect();layout[axis]=Math.max(18,Math.min(82,100*(axis==='x'?(e.clientX-r.left)/r.width:(e.clientY-r.top)/r.height)));render()}
+ el.onlostpointercapture=()=>document.body.classList.remove('busy');return el
+}
+const vertical=divider('x'),horizontal=divider('y')
+function render(){
+ const {mode,x,y,ids}=layout,cols=mode&1?2:1,rows=mode&2?2:1
+ vertical.style.cssText=cols===2?'cursor:col-resize;width:8px;height:100%;left:calc('+x+'% - 4px)':'display:none'
+ horizontal.style.cssText=rows===2?'cursor:row-resize;height:8px;width:100%;top:calc('+y+'% - 4px)':'display:none'
+ Array.from(modes.children).forEach((b,i)=>b.classList.toggle('on',i===mode))
+ Object.values(buttons).forEach(b=>b.classList.remove('on'))
+ for(let [id,f] of Object.entries(frames))f.hidden=true
+ slots.forEach((s,i)=>{
+ s.hidden=i>=rows*cols;if(s.hidden)return
+ const id=ids[i],r=i>=cols,c=i%cols
+ s.style.inset=[r?y:0,c||cols===1?0:100-x,r||rows===1?0:100-y,c?x:0].map(v=>'calc('+v+'% + 3px)').join(' ')
+ s.classList.toggle('active',i===active)
+ s.querySelector('strong').textContent=id?panels[id][0]:'选择此区或拖入板块'
+ if(!id)return
+ buttons[id].classList.add('on')
+ let f=frames[id]
+ if(!f){f=frames[id]=document.createElement('iframe');f.title=panels[id][0];f.allow='clipboard-write; fullscreen';f.src=panels[id][1];s.append(f)}
+ else if(f.parentNode!==s){if(s.moveBefore)s.moveBefore(f,null);else s.append(f)}
+ f.hidden=false
+ });persist()
+}
+save.onclick=()=>{persist();note.textContent='布局已保存'};reset.onclick=()=>{layout=defaults();active=0;render()}
+window.onblur=()=>setTimeout(()=>{let i=slots.indexOf(document.activeElement?.parentNode);if(i>=0){active=i;slots.forEach((s,j)=>s.classList.toggle('active',i===j))}},0)
+document.onfullscreenchange=()=>slots.forEach(s=>s.querySelector('button').textContent=document.fullscreenElement?'还原':'放大查看')
+window.onmessage=e=>{
+ if(e.source===frames.network?.contentWindow&&e.origin===location.origin&&e.data.kind==='network-changed'){
+   for(let id of ['measure','research'])frames[id]?.contentWindow.postMessage(e.data,base)
+ }
+}
+render()
+</script></html>

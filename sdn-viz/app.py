@@ -7,6 +7,7 @@
   - Mininet agent (:9000)  /api/* 中未被本服务显式处理的请求
 """
 import argparse
+import json
 import re
 import threading
 import time
@@ -103,7 +104,8 @@ def _asset_version(url_path):
 
 @app.get("/")
 def index():
-    html = (config.STATIC_DIR / "index.html").read_text(encoding="utf-8")
+    filename = "index.html" if request.args.get("embed") else "workbench.html"
+    html = (config.STATIC_DIR / filename).read_text(encoding="utf-8")
     html = _ASSET_REF_RE.sub(
         lambda m: "%s%s?v=%s%s"
         % (m.group(1), m.group(2), _asset_version(m.group(2)), m.group(3)),
@@ -128,6 +130,36 @@ def _probe(url, timeout):
         }
     except (requests.Timeout, requests.ConnectionError, OSError) as exc:
         return {"online": False, "error": type(exc).__name__}
+
+
+_monitor_lock = threading.Lock()
+_monitor_sample = (0, None)
+
+
+@app.get("/api/health/events")
+def health_events():
+    # Share a probe between concurrent workbenches. No background thread survives
+    # when the last browser leaves. Only the two overview dependencies are polled.
+    def events():
+        global _monitor_sample
+        while True:
+            with _monitor_lock:
+                at, payload = _monitor_sample
+                if payload is None or time.monotonic() - at >= .45:
+                    with ThreadPoolExecutor(max_workers=2) as pool:
+                        ryu = pool.submit(_probe, config.RYU_BASE + "/stats/switches", 1.5)
+                        agent = _probe(config.AGENT_BASE + "/health", 1.5)
+                    state = agent.get("data") or {}
+                    payload = json.dumps(dict(
+                        ryu=dict(online=ryu.result()["online"]),
+                        agent=dict(online=agent["online"],spec=state.get("spec"),
+                                   rebuilding=state.get("rebuilding")),
+                        sampled=time.time()))
+                    _monitor_sample = time.monotonic(), payload
+            yield "data: " + payload + "\n\n"
+            time.sleep(.5)
+    return Response(events(), mimetype="text/event-stream",
+                    headers={"Cache-Control":"no-store","X-Accel-Buffering":"no"})
 
 
 @app.get("/api/health")

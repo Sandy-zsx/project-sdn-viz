@@ -181,6 +181,7 @@
         (data.trace_flows == null ? "?" : data.trace_flows) + " 条）");
     }
     if (S.lastRunning === true && !data.running) {
+      brief("压测结束 · 启动 "+(totals.started??"—")+" · 完成 "+(totals.finished??"—")+" · 跳过 "+(totals.skipped??"—"));
       if (!S.stopping) term("P3", "", "引擎已停止 · 活跃流=" + active);
       S.stoppedAt = Date.now();
       S.lastSummaryAt = 0;
@@ -908,7 +909,7 @@
     setInterval(function () {
       if (livePaused()) return;
       refreshStatus();
-    }, 1500);
+    }, 500);
     setInterval(function () {
       if (livePaused()) return;
       refreshHealth();
@@ -923,7 +924,7 @@
       } else if (S.chartPhase !== "idle") {
         setChartIdle(S.startedEver ? "空闲 · 无流量" : "等待压测启动");
       }
-    }, 2000);
+    }, 900);
   }
 
   if (document.readyState === "loading") {
